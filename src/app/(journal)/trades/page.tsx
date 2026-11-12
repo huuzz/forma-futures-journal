@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { getWorkspace } from "@/lib/data";
 import { TradeHistory } from "@/components/trade-history";
+import { TradeImport } from "@/components/trade-import";
 import { Button } from "@/components/ui/button";
 export default async function Trades() {
   const { trades, settings } = await getWorkspace();
@@ -23,6 +24,7 @@ export default async function Trades() {
           </Link>
         </Button>
       </div>
+      <TradeImport />
       <TradeHistory trades={trades} settings={settings} />
     </>
   );

@@ -10,6 +10,7 @@ import {
 import { resolve, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
+import { parseTradeCSV } from "./import-trades.ts";
 import {
   CONTRACTS,
   DEFAULT_SETTINGS,
@@ -265,6 +266,36 @@ export class LocalStore {
       data.trades = data.trades.filter((t) => t.id !== trade.id);
       data.trades.push(trade);
       return trade.id;
+    });
+  }
+  async importTrades(csv: string) {
+    return this.mutate((data) => {
+      const rows = parseTradeCSV(csv, data.settings.timezone);
+      const ids = new Set(data.trades.map((trade) => trade.id));
+      const submissions = new Set(data.trades.map((trade) => trade.submission_id));
+      const now = new Date().toISOString();
+      let imported = 0;
+      for (const { row, trade } of rows) {
+        const spec = data.specs.find((instrument) => instrument.symbol === trade.symbol);
+        if (ids.has(trade.id) || submissions.has(trade.submission_id)) continue;
+        if (!spec) throw new Error(`Row ${row}: Unknown instrument ${trade.symbol}. Add it in Settings first.`);
+        const record: LocalDatabase["trades"][number] = {
+          ...trade,
+          user_id: "local",
+          tick_size: spec.tick_size,
+          point_value: spec.point_value,
+          created_at: now,
+          updated_at: now,
+          trade_screenshots: [],
+        };
+        const errors = validateTrade(record);
+        if (errors.length) throw new Error(`Row ${row}: ${errors.join(" ")}`);
+        data.trades.push(record);
+        ids.add(trade.id);
+        submissions.add(trade.submission_id);
+        imported++;
+      }
+      return { imported, skipped: rows.length - imported };
     });
   }
   async saveJournal(input: unknown): Promise<string> {

@@ -104,6 +104,8 @@ Confirmed deletions also remove the deleted records from the app-managed metadat
 
 CSV/JSON exports in Settings contain records and screenshot metadata; they do not include original image bytes. Use a complete folder backup when you want the screenshots too. When upgrading or moving the app, keep and copy your data folder.
 
+To export a single day, select it in **Trading Calendar** and click **Export day CSV**. To import, open **Trade History → Import CSV**. Choose a Forma export or download the template for completed trades. Use one row per trade and ISO 8601 timestamps with a timezone. Forma calculates P&L from the imported executions and the instrument settings. Re-importing the same file skips saved trades. Screenshot files require a folder backup.
+
 ## Features
 
 - Manual one-entry/one-exit futures trades; incomplete drafts, open trades, editing, and confirmed deletion.

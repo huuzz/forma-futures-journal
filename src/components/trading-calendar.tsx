@@ -248,12 +248,19 @@ export function TradingCalendar({
             </span>
           </p>
         </div>
-        <Button asChild variant="outline" size="sm">
-          <Link href={`/journal?date=${selected}`}>
-            {journal ? "Open daily reflection" : "Write daily reflection"}
-            <ArrowUpRight className="size-3" />
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {dayTrades.length > 0 && (
+            <Button asChild variant="outline" size="sm">
+              <a href={`/api/export?format=csv&kind=trades&date=${selected}`}>Export day CSV</a>
+            </Button>
+          )}
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/journal?date=${selected}`}>
+              {journal ? "Open daily reflection" : "Write daily reflection"}
+              <ArrowUpRight className="size-3" />
+            </Link>
+          </Button>
+        </div>
       </div>
       <TradeHistory trades={dayTrades} settings={settings} compact />
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
