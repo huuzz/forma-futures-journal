@@ -270,7 +270,7 @@ export class LocalStore {
   }
   async importTrades(csv: string) {
     return this.mutate((data) => {
-      const rows = parseTradeCSV(csv, data.settings.timezone);
+      const { rows, ...orderSummary } = parseTradeCSV(csv, data.settings.timezone);
       const ids = new Set(data.trades.map((trade) => trade.id));
       const submissions = new Set(data.trades.map((trade) => trade.submission_id));
       const now = new Date().toISOString();
@@ -295,7 +295,7 @@ export class LocalStore {
         submissions.add(trade.submission_id);
         imported++;
       }
-      return { imported, skipped: rows.length - imported };
+      return { imported, skipped: rows.length - imported, ...orderSummary };
     });
   }
   async saveJournal(input: unknown): Promise<string> {

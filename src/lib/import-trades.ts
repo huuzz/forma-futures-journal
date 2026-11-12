@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { dayKey } from "./dates.ts";
+import { dayKey, zonedIso } from "./dates.ts";
 import { tradeInput } from "./schemas.ts";
 
 export const csvByteLimit = 512 * 1024;
@@ -40,14 +40,117 @@ function stableId(identity: string) {
     "8" + hash.slice(17, 20), hash.slice(20, 32)].join("-");
 }
 
+function tradovateTime(value: string, timezone: string) {
+  const parts = /^(\d{1,2})\/(\d{1,2})\/(\d{4}) (\d{1,2}):(\d{2}):(\d{2})$/.exec(value);
+  if (!parts) throw new Error("Fill Time must use MM/DD/YYYY HH:mm:ss.");
+  const [, month, day, year, hour, minute, second] = parts;
+  const date = [year, month.padStart(2, "0"), day.padStart(2, "0")].join("-");
+  const local = date + "T" + hour.padStart(2, "0") + ":" + minute;
+  if (Number(second) > 59) throw new Error("Invalid Fill Time seconds.");
+  return new Date(Date.parse(zonedIso(local, timezone)) + Number(second) * 1000).toISOString();
+}
+
+type OrderFill = {
+  row: number;
+  order: string;
+  group: string;
+  product: string;
+  contract: string;
+  side: "Buy" | "Sell";
+  quantity: number;
+  price: number;
+  time: string;
+};
+
+function tradovateTrades(columns: string[], valuesByRow: string[][], timezone: string) {
+  const fills = new Map<string, OrderFill>();
+  let ignored = 0;
+  for (const [index, values] of valuesByRow.entries()) {
+    if (values.every((value) => !value.trim())) continue;
+    const row = index + 2;
+    try {
+      if (values.length !== columns.length) throw new Error("Column count does not match the header.");
+      const fields = new Map(columns.map((key, i) => [key, values[i].trim()]));
+      const get = (key: string) => fields.get(key) || "";
+      const quantity = number(get("filledqty") || get("filled_qty"), "Filled Qty") ?? 0;
+      if (quantity === 0 && get("status").toLowerCase() !== "filled") {
+        ignored++;
+        continue;
+      }
+      const order = get("orderid") || get("order_id");
+      const account = get("account");
+      const product = get("product").toUpperCase();
+      const contract = get("contract").toUpperCase();
+      const side = get("b/s");
+      const price = number(get("decimalfillavg") || get("avgprice") || get("avg_fill_price"), "Avg Fill Price");
+      if (!order || !account || !product || !contract || (side !== "Buy" && side !== "Sell"))
+        throw new Error("Order ID, Account, Product, Contract and B/S are required.");
+      if (!Number.isSafeInteger(quantity) || quantity <= 0 || price === null || !Number.isFinite(price) || price <= 0)
+        throw new Error("A filled order requires a positive whole quantity and average fill price.");
+      const group = JSON.stringify([account, contract]);
+      const time = tradovateTime(get("fill_time"), timezone);
+      const key = JSON.stringify([account, order]);
+      const existing = fills.get(key);
+      if (existing) {
+        ignored++;
+        if (existing.quantity > quantity) continue;
+      }
+      fills.set(key, { row, order, group, product, contract, side, quantity, price, time });
+    } catch (error) {
+      throw new Error("Row " + row + ": " + (error instanceof Error ? error.message : "Invalid order."));
+    }
+  }
+
+  const pending = new Map<string, OrderFill[]>();
+  const rows = [];
+  const chronological = [...fills.values()].sort((a, b) => a.time.localeCompare(b.time) || a.row - b.row);
+  for (const fill of chronological) {
+    const queue = pending.get(fill.group) ?? [];
+    pending.set(fill.group, queue);
+    let remaining = fill.quantity;
+    while (remaining > 0 && queue.length && queue[0].side !== fill.side) {
+      const entry = queue[0];
+      const contracts = Math.min(entry.quantity, remaining);
+      const id = stableId(JSON.stringify(["tradovate", fill.group, entry.order, fill.order, contracts]));
+      const trade = tradeInput.parse({
+        id, submission_id: id,
+        trade_date: dayKey(entry.time, timezone),
+        symbol: entry.product,
+        contract_expiration: entry.contract,
+        status: "closed",
+        direction: entry.side === "Buy" ? "long" : "short",
+        entry_at: entry.time,
+        exit_at: fill.time,
+        entry_price: entry.price,
+        exit_price: fill.price,
+        average_fill_prices: true,
+        contracts,
+        stop_price: null, target_price: null, commission: 0, fees: 0,
+        adjustment: 0, adjustment_reason: "", notes: {},
+        emotion_before: "", emotion_during: "", emotion_after: "",
+        confidence: null, followed_plan: null, mistakes: [],
+      });
+      rows.push({ row: fill.row, trade });
+      remaining -= contracts;
+      entry.quantity -= contracts;
+      if (entry.quantity === 0) queue.shift();
+    }
+    if (remaining > 0) queue.push({ ...fill, quantity: remaining });
+  }
+  const unmatched = [...pending.values()].flat().reduce((sum, fill) => sum + fill.quantity, 0);
+  return { rows, unmatched, ignored };
+}
+
 export function parseTradeCSV(text: string, timezone: string) {
   if (Buffer.byteLength(text, "utf8") > csvByteLimit)
     throw new Error("Choose a CSV under 512 KB.");
   const [header = [], ...rows] = csvRows(text);
   const columns = header.map((name) => name.trim().toLowerCase().replace(/\s+/g, "_"));
+  if (new Set(columns).size !== columns.length) throw new Error("The CSV has duplicate column names.");
+  if (["b/s", "account", "contract", "product", "fill_time", "status"].every((key) => columns.includes(key)))
+    return tradovateTrades(columns, rows, timezone);
   const missing = required.filter((key) => !columns.includes(key));
   if (missing.length) throw new Error("Missing CSV columns: " + missing.join(", ") + ".");
-  if (new Set(columns).size !== columns.length) throw new Error("The CSV has duplicate column names.");
   const occurrences = new Map<string, number>();
   const result = [];
   for (const [index, values] of rows.entries()) {
@@ -82,6 +185,7 @@ export function parseTradeCSV(text: string, timezone: string) {
         id, submission_id: get("submission_id") || id, trade_date: tradeDate, symbol, direction, status,
         contract_expiration: get("contract_expiration") || null,
         entry_at: entry, exit_at: exit, entry_price: entryPrice, exit_price: exitPrice,
+        average_fill_prices: get("average_fill_prices") === "true" ? true : undefined,
         stop_price: numeric("stop_price"), target_price: numeric("target_price"),
         contracts, commission, fees, adjustment: numeric("adjustment") ?? 0,
         adjustment_reason: fields.get("adjustment_reason") || "",
@@ -101,5 +205,5 @@ export function parseTradeCSV(text: string, timezone: string) {
     }
   }
   if (!result.length) throw new Error("The CSV has no trades.");
-  return result;
+  return { rows: result };
 }

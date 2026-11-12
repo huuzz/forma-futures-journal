@@ -345,7 +345,9 @@ export function TradeForm({
                           ? 1
                           : ["commission", "fees", "adjustment"].includes(key)
                             ? "0.01"
-                            : value.tick_size
+                            : value.average_fill_prices && (key === "entry_price" || key === "exit_price")
+                              ? "any"
+                              : value.tick_size
                       }
                       min={key === "adjustment" ? undefined : 0}
                       value={value[key] ?? ""}

@@ -106,6 +106,8 @@ CSV/JSON exports in Settings contain records and screenshot metadata; they do no
 
 To export a single day, select it in **Trading Calendar** and click **Export day CSV**. To import, open **Trade History → Import CSV**. Choose a Forma export or download the template for completed trades. Use one row per trade and ISO 8601 timestamps with a timezone. Forma calculates P&L from the imported executions and the instrument settings. Re-importing the same file skips saved trades. Screenshot files require a folder backup.
 
+Tradovate **Orders.csv** can also be uploaded directly. Include the complete entry and exit fills and set the journal timezone to match the export. Forma sorts by fill time and matches opposing quantities oldest first within each account and contract. Split fills can produce multiple trade rows. Unmatched quantities stay out of the journal. Include an earlier day in the export if it contains the opening fill. Average fill prices are preserved. Enter commissions and fees separately when needed.
+
 ## Features
 
 - Manual one-entry/one-exit futures trades; incomplete drafts, open trades, editing, and confirmed deletion.

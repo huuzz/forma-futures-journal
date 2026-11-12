@@ -32,6 +32,7 @@ export const CONTRACTS: ContractSpec[] = [
   },
 ];
 export type CalculationInput = {
+  average_fill_prices?: boolean;
   symbol: string;
   tick_size: number;
   point_value: number;
@@ -165,6 +166,7 @@ export function validateTrade(t: CalculationInput): string[] {
     if (v !== null && (!valid(v) || v <= 0))
       errors.push(`${name} must be positive.`);
     else if (
+      !(t.average_fill_prices && (name === "Entry price" || name === "Exit price")) &&
       valid(v) &&
       valid(t.tick_size) &&
       t.tick_size > 0 &&

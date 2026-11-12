@@ -14,6 +14,7 @@ export const tradeInput = z.object({
   stop_price: numeric,
   target_price: numeric,
   exit_price: numeric,
+  average_fill_prices: z.boolean().optional(),
   contracts: numeric,
   commission: z.number().finite(),
   fees: z.number().finite(),

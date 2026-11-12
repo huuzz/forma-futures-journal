@@ -23,9 +23,10 @@ export function TradeImport() {
       {open && (
         <form action={submit} className="mt-3 space-y-4 rounded-xl border bg-card p-4">
           <div className="space-y-2 text-sm text-muted-foreground">
-            <p>Choose a Forma export or use the template. Put each completed trade on one row, with entry and exit timestamps in ISO 8601 with a timezone offset.</p>
+            <p>Choose Tradovate’s Orders.csv or a Forma export. Forma matches Tradovate fills by account and contract using your journal timezone. Include both sides of each trade.</p>
+            <p>Tradovate Orders exports leave commissions and fees blank. Enter them on the imported trades if needed.</p>
             <a className="underline" download="forma-trade-template.csv" href={`data:text/csv;charset=utf-8,${encodeURIComponent(template)}`}>Download CSV template</a>
-            <p className="text-xs">Example timestamp: 2026-11-05T14:30:00Z. Import limit: 512 KB.</p>
+            <p className="text-xs">The Forma template takes one completed trade per row with ISO 8601 timestamps. Import limit: 512 KB.</p>
           </div>
           <div className="flex flex-wrap items-end gap-3">
             <label className="grid gap-1 text-sm">
@@ -37,7 +38,11 @@ export function TradeImport() {
           {result && ("error" in result ? (
             <p role="alert" className="text-sm text-loss">{result.error} No trades were imported.</p>
           ) : (
-            <p role="status" className="text-sm">{result.imported} imported · {result.skipped} already saved</p>
+            <div role="status" className="space-y-1 text-sm">
+              <p>{result.imported} imported · {result.skipped} already saved</p>
+              {!!result.ignored && <p>{result.ignored} unfilled or duplicate order rows skipped.</p>}
+              {!!result.unmatched && <p>{result.unmatched} unmatched contracts left out. Include their matching fills in the export.</p>}
+            </div>
           ))}
         </form>
       )}

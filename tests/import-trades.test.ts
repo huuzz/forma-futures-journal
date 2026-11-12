@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { LocalStore } from "../src/lib/local-store.ts";
 import { toCSV } from "../src/lib/export.ts";
+import { calculateTrade } from "../src/lib/calculations.ts";
 
 const row = {
   symbol: "NQ", direction: "long", entry_at: "2026-11-05T14:30:00Z",
@@ -27,6 +28,30 @@ test("daily CSV import validates the batch and skips repeated exports", async ()
     assert.deepEqual(trades[0].notes, row.notes);
     assert.deepEqual(await store.importTrades(toCSV(trades)), { imported: 0, skipped: 2 });
     await assert.rejects(store.importTrades(csv + ',extra'), /Row 3/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("Tradovate Orders matches split fills, preserves averages, and reports unmatched contracts", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "forma-tradovate-"));
+  try {
+    const store = new LocalStore(directory);
+    const header = "orderId,Account,B/S,Contract,Product,decimalFillAvg,filledQty,Fill Time,Status";
+    const csv = [
+      header,
+      "4,A,Buy,MNQZ6,MNQ,20000.2,4,11/12/2026 09:32:11,Filled",
+      "2,A,Sell,MNQZ6,MNQ,20001,5,11/12/2026 09:31:47,Filled",
+      "1,A,Buy,MNQZ6,MNQ,,0,,Canceled",
+      "3,B,Buy,MNQZ6,MNQ,20000,1,11/12/2026 09:32:00,Filled",
+    ].join("\r\n");
+    assert.deepEqual(await store.importTrades(csv), { imported: 1, skipped: 0, unmatched: 2, ignored: 1 });
+    const [trade] = (await store.read()).trades;
+    assert.equal(trade.direction, "short");
+    assert.equal(trade.exit_at, "2026-11-12T14:32:11.000Z");
+    assert.equal(trade.exit_price, 20000.2);
+    assert.equal(calculateTrade(trade).net, 6.4);
+    assert.deepEqual(await store.importTrades(csv), { imported: 0, skipped: 1, unmatched: 2, ignored: 1 });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
