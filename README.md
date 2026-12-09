@@ -4,7 +4,28 @@ A personal futures trading journal for recording executions, reviewing performan
 
 **Next.js · TypeScript · React · Tailwind CSS · Electron · Recharts**
 
-![Forma local dashboard with an empty journal](docs/screenshots/local-dashboard.jpg)
+![Forma dashboard showing performance metrics and charts with sample trades](docs/screenshots/dashboard.jpg)
+
+*Screenshots use synthetic trades and reflections in a demo workspace.*
+
+## Feature gallery
+
+| Trade details and risk | Trading calendar |
+| --- | --- |
+| ![Trade execution details with live P&L, initial risk, and realized R](docs/screenshots/trade-details.jpg) | ![Monthly trading calendar with daily P&L and weekly totals](docs/screenshots/calendar.jpg) |
+| Record execution prices, contracts, fees, stops, and targets with a live trade summary. | Review daily results, weekly totals, and dates with journal reflections. |
+
+| Performance analytics | Trade history |
+| --- | --- |
+| ![Profitability analytics with win rate, profit factor, drawdown, and expected value](docs/screenshots/analytics.jpg) | ![Saved trades with execution prices, outcomes, net P&L, and realized R](docs/screenshots/trade-history.jpg) |
+| Explore profitability, time, instruments, risk, and trading discipline. | Review executions and use filters for instrument, direction, outcomes, and plan adherence. |
+
+| Tradovate CSV import | Daily trading journal |
+| --- | --- |
+| ![CSV import panel supporting Tradovate Orders exports and Forma exports](docs/screenshots/csv-import.jpg) | ![Daily reflection with market outlook, trading plan, goals, and lessons](docs/screenshots/journal.jpg) |
+| Upload Tradovate Orders.csv or Forma exports to add trade details automatically. | Capture your outlook, trading plan, emotions, and lessons for each day. |
+
+Open any screenshot to view it at full size.
 
 ## Project highlights
 
@@ -43,7 +64,7 @@ The portable executable is written to `../Forma Journal/Forma Journal.exe`. Doub
 
 `src/app` contains the pages and server actions; `src/components` contains the journal UI. `src/lib` holds the trading calculations, analytics, validation, and local file store. `desktop` wraps the production standalone server in Electron. `tests` exercises domain logic and disk-backed storage using temporary data.
 
-This repository contains application source and an empty-journal screenshot. Personal trades, uploaded images, data directories, environment secrets, dependency folders, and generated builds are excluded. It is a single-user local app; hosting it publicly would require a separate authentication and storage design.
+This repository contains application source and feature screenshots using synthetic sample data. Personal trades, uploaded images, data directories, environment secrets, dependency folders, and generated builds are excluded. It is a single-user local app; hosting it publicly would require a separate authentication and storage design.
 
 ## Personal use
 
